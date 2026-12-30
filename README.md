@@ -5,6 +5,10 @@ It uses Blood's `md` renderer, escapes raw HTML and filters link and image schem
 The page uses system fonts and no scripts. Images are not bundled; only same-origin
 images are allowed, and relative paths resolve from the output file.
 
+The screen layout numbers top-level `#` chapters and `##` sections in the
+margin. On narrow screens the numbers move above the headings. Printing
+switches to light paper and wraps long code lines.
+
 With Blood 0.0.27:
 
 ```sh
