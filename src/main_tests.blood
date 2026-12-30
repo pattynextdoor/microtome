@@ -1,0 +1,101 @@
+namespace tome
+
+priv fn invoke(words: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let raw: Vec<std.bytes.Bytes> = [cli.testing.raw_arg(word, []) for word in words]
+    run(raw.view_of())
+}
+
+test "stdin renders a complete page and resolves a reference defined at EOF" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("# Notes\n\n[guide]\n\n[guide]: /start")
+        assert invoke([]) == 0
+        let html = std.sys.Stdio.Capture.stdout_text()?
+        assert html.starts_with("<!doctype html>")
+        assert html.contains("<h1 id=\"notes\">Notes</h1>")
+        assert html.contains("<a href=\"/start\">guide</a>")
+        assert html.ends_with("</html>\n")
+        assert std.sys.Stdio.Capture.stderr_text()?.is_empty()
+    }
+}
+
+test "file to -o escapes raw markup, strips unsafe URLs and preserves UTF-8" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("/notes.md", "<script>alert(1)</script>\n\n[café](javascript:alert(1))")?
+        std.sys.write_text("/notes.html", "old")?
+        assert invoke(["/notes.md", "-o", "/notes.html"]) == 0
+        let html = std.sys.Fs.read_text("/notes.html")?
+        assert html.contains("&lt;script&gt;alert(1)&lt;/script&gt;")
+        assert html.contains("<p>café</p>")
+        assert !html.contains("javascript:")
+        assert !html.contains("<script>")
+        assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+    }
+}
+
+test "dash selects streams unless it follows the end of options" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("-", "on disk")?
+        std.sys.Stdio.Capture.feed_text("on pipe")
+        assert invoke(["-", "-o", "-"]) == 0
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("<p>on pipe</p>")
+        assert invoke(["-o", "/out", "--", "-"]) == 0
+        assert std.sys.Fs.read_text("/out")?.contains("<p>on disk</p>")
+    }
+}
+
+test "malformed input never publishes a partial document" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("# Valid prefix\n\n")
+        std.sys.Stdio.Capture.feed([0xff])
+        assert invoke([]) == 2
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("UTF-8")
+        assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+        std.sys.Fs.write_atomic("/bad", [0xc3])?
+        std.sys.write_text("/out", "preserve")?
+        assert invoke(["/bad", "-o", "/out"]) == 2
+        assert std.sys.Fs.read_text("/out")? == "preserve"
+    }
+}
+
+test "refuse direct, hard-linked and symlinked aliases without changing files" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.write_text("/source", "original")?
+        std.sys.Fs.link_os(std.path.OsPath.from_str("/source"), std.path.OsPath.from_str("/hard"))?
+        std.sys.Fs.symlink("/source", "/sym")?
+        assert invoke(["/source", "-o", "/source"]) == 2
+        assert invoke(["/source", "-o", "/hard"]) == 2
+        assert invoke(["/sym", "-o", "/source"]) == 2
+        assert invoke(["/source", "-o", "/sym"]) == 2
+        assert std.sys.Fs.read_text("/source")? == "original"
+        assert std.sys.Fs.read_text("/hard")? == "original"
+        assert std.sys.Fs.stat("/sym")?.kind is .Symlink
+        assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+    }
+}
+
+test "missing input and output parents report errors without writing HTML" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        assert invoke(["/missing.md"]) == 2
+        assert std.sys.Stdio.Capture.stderr_text()?.contains("/missing.md")
+        std.sys.Stdio.Capture.feed_text("# Test")
+        assert invoke(["-o", "/missing/out.html"]) == 2
+        assert !std.sys.Fs.exists("/missing/out.html")?
+        assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+    }
+}
+
+test "a full stdout is an error but a closed downstream pipe is normal" {
+    provide { std.sys.MemFs, std.sys.Stdio.Full } { assert invoke([]) == 2 }
+    provide { std.sys.MemFs, std.sys.Stdio.BrokenPipe } { assert invoke([]) == 0 }
+}
+
+test "usage errors do not consume stdin or print a document" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("saved")
+        assert invoke(["-o"]) == 2
+        assert invoke(["one", "two"]) == 2
+        assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+        assert invoke([]) == 0
+        assert std.sys.Stdio.Capture.stdout_text()?.contains("<p>saved</p>")
+    }
+}

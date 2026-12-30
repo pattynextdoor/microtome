@@ -1,0 +1,111 @@
+namespace tome
+
+priv const MAX_INPUT: u64 = 16_777_216
+
+@derive(cli.Command)
+@cli.Command(name: "tome", about: "Render UTF-8 Markdown to standalone HTML (16 MiB input limit).")
+priv struct Args {
+    @cli.Command(positional: true, complete: "files", help: "Read FILE or stdin (omitted or -); -- - reads a file named -")
+    priv file: Option<cli.RawOperand>
+    @cli.Command(short: "o", value_name: "PATH", complete: "files", help: "Write atomically to PATH instead of stdout")
+    priv output: Option<std.path.OsPath>
+}
+
+// Inspect the directory entry, not its target: an atomic rename would replace a symlink.
+priv fn destination(path: std.path.OsPath) -> Option<std.sys.FileId>
+    needs { std.sys.Fs } fails { std.sys.IoError, cli.Usage } {
+    let info = try { std.sys.Fs.stat_os(path)? } catch {
+        e => {
+            if e.kind is .NotFound { return .None }
+            fail e
+        },
+    }
+    if !(info.kind is .File) {
+        fail cli.refuse("tome: ${path.display_safe()}: output must be a regular file")
+    }
+    let .Some(id) = info.file_id() else {
+        fail cli.refuse("tome: cannot verify output file identity")
+    }
+    .Some(id)
+}
+
+priv fn reject_alias(source: std.sys.Stat, target: std.sys.FileId) fails { cli.Usage } {
+    if !(source.kind is .File) { return }
+    let .Some(id) = source.file_id() else {
+        fail cli.refuse("tome: cannot verify input file identity")
+    }
+    if id == target {
+        fail cli.refuse("tome: input and output refer to the same file")
+    }
+}
+
+priv fn read_input(args: Args, target: Option<std.sys.FileId>) -> std.bytes.Bytes
+    needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, cli.Usage } {
+    if args.file is .Some(file) && !file.is_stdin() {
+        let fd = std.sys.Fs.open_os(file.path, .ReadNonBlock)?
+        defer std.sys.Fs.close_quiet(move fd)
+        // Check the same open file we read, even when the input path follows a symlink.
+        if target is .Some(id) { reject_alias(std.sys.Fs.stat_fd(fd)?, id)? }
+        let bytes = try { std.sys.Fs.read_regular_bounded_fd(fd, MAX_INPUT)? } catch {
+            e => {
+                if e.kind is .Invalid {
+                    fail cli.refuse("tome: ${file.path.display_safe()}: expected a regular file up to 16 MiB")
+                }
+                fail e.with_path(file.path.display_safe())
+            },
+        }
+        return bytes
+    }
+    if target is .Some(id) && std.sys.Stdio.stdin_stat() is .Some(info) {
+        reject_alias(info, id)?
+    }
+    try { std.sys.Stdio.read_all_bytes(MAX_INPUT)? } catch {
+        e => {
+            if e.kind is .Invalid { fail cli.refuse("tome: stdin exceeds 16 MiB") }
+            fail e
+        },
+    }
+}
+
+priv fn convert(args: Args) needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, cli.Usage } {
+    let target: Option<std.sys.FileId> = if args.output is .Some(path) { destination(path)? } else { .None }
+    let bytes = read_input(args, target)?
+    let source = std.bytes.Bytes.into_str(move bytes)?
+    let page = render(source)
+    if args.output is .Some(path) {
+        std.sys.Fs.write_atomic_os(path, page.view_of())?
+    } else {
+        let _ = std.sys.Stdio.write_out_or_broken_pipe(page.view_of())?
+    }
+}
+
+priv fn run(raw: [std.bytes.Bytes]) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let args = try { cli.parse_bytes<Args>(raw)? } catch { usage => return cli.report(move usage) }
+    if args.output is .Some(path) && path.eq_bytes(b"-") { args.output = .None }
+    try {
+        convert(args)?
+        0
+    } catch {
+        cli.Usage { message, .. } => {
+            std.sys.Stdio.eprintln(message)
+            2
+        },
+        std.Malformed { at } => {
+            std.sys.Stdio.eprintln("tome: input is not UTF-8 at byte $at")
+            2
+        },
+        std.sys.IoError { kind, path } => {
+            std.sys.Stdio.eprintln("tome: $path: ${kind.message()}")
+            2
+        },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemStdio, std.sys.SystemProcess } {
+        std.sys.Process.ignore_sigpipe()
+        let raw = std.os.args_bytes()
+        run(raw.view_of())
+    }
+}

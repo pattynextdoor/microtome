@@ -1,0 +1,60 @@
+namespace tome
+
+priv const HEAD: str = """
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Microtome</title>
+<style>
+:root { color-scheme: dark; --paper: #101214; --ink: #f5f5f5; --steel: #adb5bf; --rule: #353a40; --red: #ff4664; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1.125rem/1.65 system-ui, sans-serif; }
+main { max-width: 80ch; margin: auto; border-inline: 1px solid var(--rule); min-height: 100vh; }
+header, article { padding-inline: clamp(1.25rem, 6vw, 4rem); }
+header { padding-block: 1.25rem; border-bottom: 1px solid var(--rule); color: var(--steel); font: .75rem ui-monospace, monospace; letter-spacing: .16em;
+  background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: 24px 24px; }
+header span { background: var(--paper); border-left: 3px solid var(--red); padding: .4em .75em; }
+article { padding-block: 2.5rem 5rem; overflow-wrap: anywhere; counter-reset: section; }
+article > :first-child { margin-top: 0; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.14; letter-spacing: -.035em; margin: 1.6em 0 .6em; }
+h1 { font-size: clamp(2.25rem, 6vw, 4rem); letter-spacing: -.055em; }
+article > h2 { border-top: 1px solid var(--rule); padding-top: .75em; counter-increment: section; }
+article > h2::before { content: counter(section, decimal-leading-zero); color: var(--red); font: .875rem ui-monospace, monospace; margin-right: 1em; vertical-align: middle; }
+a { color: var(--red); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+blockquote { margin-inline: 0; padding-left: 1em; border-left: 2px solid var(--red); color: var(--steel); }
+hr { border: 0; border-top: 1px solid var(--rule); }
+code { font: .9em/1.5 ui-monospace, monospace; }
+pre, table { overflow-x: auto; }
+pre { padding: 1em; border: 1px solid var(--rule); }
+table { display: block; border-collapse: collapse; }
+th, td { border: 1px solid var(--rule); padding: .4em .8em; }
+img { max-width: 100%; height: auto; }
+@media print {
+  :root { color-scheme: light; --paper: white; --ink: black; --steel: #343434; --rule: #aaa; --red: #991b36; }
+  main { border: none; min-height: auto; } header { background: none; }
+  pre { white-space: pre-wrap; } table { display: table; }
+}
+</style>
+</head>
+<body>
+<main>
+<header><span>MICROTOME</span></header>
+<article>
+"""
+
+priv const TAIL: str = "</article>\n</main>\n</body>\n</html>\n"
+
+// Append directly to one buffer. finish_into resolves forward references and unterminated lines.
+priv fn render(source: str) -> Vec<u8> {
+    let page = Vec.with_capacity<u8>(HEAD.len() + source.len() + TAIL.len())
+    page.push_bytes(HEAD)
+    let renderer = md.Renderer.html(md.Options.plain())
+    renderer.feed(source, mut page)
+    renderer.finish_into(mut page)
+    page.push_bytes(TAIL)
+    page
+}

@@ -1,1 +1,27 @@
-# microtome
+# Microtome
+
+`tome` turns UTF-8 Markdown into a standalone HTML document with embedded styles.
+It uses Blood's `md` renderer, escapes raw HTML and filters link and image schemes.
+The page uses system fonts and no scripts. Images are not bundled; only same-origin
+images are allowed, and relative paths resolve from the output file.
+
+With Blood 0.0.27:
+
+```sh
+blood pkg lock
+blood check
+blood test
+blood build tome.main -o ./tome
+
+./tome notes.md > notes.html
+./tome notes.md -o notes.html
+printf '# Notes\n' | ./tome -o notes.html
+```
+
+Omit the input or use `-` for stdin. Use `-- -` to read a file named `-`.
+Omit `-o` or use `-o -` for stdout. Input must be a regular file or stdin, up
+to 16 MiB. This bounds input, not the size of expanded Markdown.
+
+`-o` replaces a regular file atomically after rendering. It refuses symlinks
+and aliases of the input. Never redirect stdout onto your source: the shell
+truncates that file before `tome` starts.
