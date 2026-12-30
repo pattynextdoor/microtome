@@ -38,8 +38,9 @@ truncates that file before `tome` starts.
 
 ## Interactive chapters
 
-`--interactive` adds a Chapters button for top-level `#` headings (or `##`
-if there are no chapters). Select a sheet or title to jump. Use Up/Down for
+`--interactive` turns the stacked sheets in the sticky header into a Chapters
+button for top-level `#` headings (or `##` if there are no chapters).
+Select a sheet or title to jump. Use Up/Down for
 chapters, Left/Right for groups, Home/End for the first/last chapter, and
 Enter to jump. Escape or Cancel restores your reading position. The overview
 respects reduced motion and stays out of print.

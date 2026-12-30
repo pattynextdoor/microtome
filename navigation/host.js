@@ -181,5 +181,6 @@
     animate();
   };
   new ResizeObserver(resize).observe(canvas);
+  document.querySelector('main > header > svg').replaceWith(launch);
   launch.hidden = false;
 })().catch(error => console.warn('Chapter overview unavailable', error));
