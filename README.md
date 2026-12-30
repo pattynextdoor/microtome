@@ -1,111 +1,133 @@
 # Microtome
 
-`tome` turns UTF-8 Markdown into a standalone HTML document with embedded styles.
-It uses Blood's `md` renderer, escapes raw HTML and filters link and image schemes.
-The default page uses no scripts. Images are not bundled; only same-origin images
-are allowed, and relative paths resolve from the output file.
+**Read Markdown like a book.** Open a `.md` file in the [macOS reader](#macos-reader),
+or use [`tome`](#quick-start) to turn it into a single HTML page you can read offline.
 
-Newsreader headings and Source Sans 3 body text work offline. Each page
-includes the Latin webfonts and their SIL Open Font License (about 111 KiB
-total). Other scripts fall back to system fonts. Code and section numbers
-use the system monospace font.
+In **Chapters**, each sheet is a heading from your document. Pick one to jump,
+or press `Esc` to land exactly where you left off.
 
-The screen layout numbers top-level `#` chapters and `##` sections in the
-margin. On narrow screens the numbers move above the headings. Printing
-switches to light paper and wraps long code lines.
+![Five chapters stacked on registration pins. The first sheet, Anatomy of a letter, is highlighted in crimson and expanded to show two sections.](assets/chapters.png)
 
-With Blood 0.0.27:
+## Quick start
+
+From the repository root, with **Blood 0.0.27** installed, try this README:
 
 ```sh
-blood pkg lock
-blood check
-blood test
 blood build tome.main -o ./tome
-
-./tome notes.md > notes.html
-./tome notes.md -o notes.html
-./tome --interactive notes.md -o chapters.html
-printf '# Notes\n' | ./tome -o notes.html
+./tome --interactive README.md -o readme.html
 ```
 
-Omit the input or use `-` for stdin. Use `-- -` to read a file named `-`.
-Omit `-o` or use `-o -` for stdout. Input must be a regular file or stdin, up
-to 16 MiB. This bounds input, not the size of expanded Markdown.
+Open `readme.html` in your browser. Press `Cmd+K` or `Ctrl+K`, search for
+`WebKit`, then press `↓` and `Enter` to jump to the next mention.
 
-`-o` replaces a regular file atomically after rendering. It refuses symlinks
-and aliases of the input. Never redirect stdout onto your source: the shell
-truncates that file before `tome` starts.
+For a **script-free** page, leave off `--interactive`:
+
+```sh
+./tome README.md -o print.html
+```
+
+Both versions embed styles and fonts, but not images. Image paths resolve
+from the HTML file. If you move this example, bring `assets/chapters.png` too.
 
 ## macOS reader
 
-On macOS 15 or later, install Apple's Command Line Tools and Blood 0.0.27.
-Build the local, ad-hoc signed app and open a document:
+Prefer to double-click a file? On **macOS 15+** with Apple's Command Line
+Tools and Blood 0.0.27, build the app and open this README:
 
 ```sh
 sh macos/build.sh
-open -a "$PWD/target/Microtome.app" notes.md
+open -a "$PWD/target/Microtome.app" README.md
 ```
 
-Drag `target/Microtome.app` to your Applications folder. To make it the
-default viewer, select a Markdown file in Finder, choose **Get Info → Open
-with → Microtome → Change All**. Choose your previous editor the same way
-to undo it. **Open With** still lets you edit individual files. Quick Look
-and plain-text files are separate.
+The app bundles `tome --interactive` and renders `.md` and `.markdown` in
+read-only WebKit windows. It writes no HTML beside your notes. Use `Cmd+O`
+to open more files and `Cmd+R` to reload after editing.
 
-The app opens `.md` and `.markdown` files in read-only windows using the
-bundled `tome --interactive` and WebKit. No server or adjacent HTML file is
-needed. Use Command-O to open files and Command-R to reload after editing.
-Relative images and Markdown links work in the document's folder and its
-subfolders. Symlinks and paths outside that folder are blocked. Clicked
-HTTP and HTTPS links open in your default browser.
+**Make it the default:** Drag `target/Microtome.app` into Applications.
+Select a Markdown file in Finder, then choose **Get Info → Open with →
+Microtome → Change All**. To undo, repeat with your editor. You can still
+use **Open With** to edit a file. Plain text and Quick Look are separate.
 
-After building, run `sh macos/verify.sh` in a graphical login session to
-check the reader in WebKit without installing it or changing file associations.
+Relative images and Markdown links work inside the document's folder and
+its subfolders. The reader blocks symlinks and paths outside that folder.
+Clicked HTTP and HTTPS links open in your default browser.
 
-## Interactive reading
+## Reading controls
 
-`--interactive` turns the stacked sheets in the sticky header into a Chapters
-button for top-level `#` headings (or `##` if there are no chapters).
-The crimson line tracks progress. On wider screens the header also shows
-the percentage and current chapter.
+In the app and interactive HTML, a crimson line tracks progress. Wide
+screens also show the percentage and current chapter.
 
-Select a sheet or title to jump. Use the section count beside a chapter to
-expand its `##` headings. The current section opens highlighted. Tab to the
-section count and press Enter to toggle it. Up/Down moves through chapters
-and expanded sections, Left/Right switches groups, Home/End selects the
-first/last chapter, and Enter jumps. Escape or Cancel restores your reading
-position. The overview respects reduced motion and stays out of print.
+| Action | Controls |
+| --- | --- |
+| Browse chapters | **Chapters** → pick a sheet or title. Select the section count to expand it. |
+| Move through the outline | `↑` / `↓` for entries, `←` / `→` for groups, `Home` / `End` for first or last chapter. |
+| Expand from the keyboard | `Tab` to a section count, then `Enter`. |
+| Find a passage | **Search**, `Cmd+K` or `Ctrl+K`. Use `↑` / `↓` to move through matches across pages. |
+| Jump or go back | `Enter` jumps to the selection. `Esc` or **Cancel** restores your reading position. |
 
-Choose **Remember my place** in Chapters to save the heading and relative
-offset locally for this file. On reopening, **Resume reading** in the header
-returns there without an automatic jump. **Forget position** in Chapters
-removes the saved position and turns saving off. Browser storage may be
-blocked or temporary, particularly on `file://`; navigation still works.
+**Chapters** turns `#` headings into sheets and `##` headings into sections.
+Without `#`, each `##` gets a sheet. The overview highlights your current
+section and respects reduced motion.
 
-The file works offline, including on `file://`. Its CSP permits one hashed
-inline script and WebAssembly compilation (`'wasm-unsafe-eval'`). If scripting,
-Canvas2D or WebAssembly is unavailable, the document remains readable.
+**Search** ignores case and matches literal text across inline formatting,
+one heading, paragraph, list item, table cell or code block at a time.
+Tap an excerpt to jump to a match. Queries last until you close or reload
+the page and never enter browser storage.
 
-### Search
+**Remember my place** in Chapters saves the heading and your offset within
+it locally for that file. Next time, choose **Resume reading** to return.
+**Forget position** clears the bookmark and stops saving. Storage can be
+temporary or unavailable on `file://`; navigation still works.
 
-Press `Cmd+K` or `Ctrl+K`, or use the search button in the header. Search
-matches literal text in headings, paragraphs, lists, tables and code, ignoring
-case. Matches can span inline formatting but not separate blocks. Queries stay
-in the open page and are not saved to browser storage.
+## Type and print
 
-Up/Down selects a match, including across result pages. Press Enter or tap
-an excerpt to jump to the highlighted text. Escape or Cancel returns to the
-original reading position. Reopen search to continue with the same query.
+Newsreader sets the headings and Source Sans 3 sets the body. The Latin
+webfonts and their SIL Open Font License add about 111 KiB per page. Other
+scripts use system fonts. Code and section numbers use system monospace.
 
-### Rebuilding the interactive asset
+Numbers move from the margin to above the headings on narrow screens.
+Print uses light paper, wraps long code lines and hides the controls.
 
-The native build uses the checked-in asset. To rebuild it after changing
-`navigation/`, use Blood 0.0.27, wasm32-capable Clang, `wasm-ld` and OpenSSL.
-The checked-in build uses Clang 23.1.8 and LLD 21.1.8 without LTO. Set
-`BLOOD_CC` and `BLOOD_WASM_LD` to their executable paths if not on `PATH`.
+## CLI reference
 
 ```sh
+./tome README.md > readme-static.html
+printf '# Field notes\n' | ./tome -o notes.html
+```
+
+- **Input:** UTF-8, up to 16 MiB before rendering. Pass a regular file,
+  omit it or use `-` for stdin. Use `-- -` for a file literally named `-`.
+- **Output:** Omit `-o` or use `-o -` for stdout. `-o PATH` replaces a regular
+  file atomically after rendering. It refuses symlinks and aliases of the input.
+- **Safety:** Never redirect stdout onto your source. The shell truncates
+  the file before `tome` starts.
+
+Blood's `md` renderer escapes raw HTML and filters link and image schemes.
+Exported pages allow only same-origin images. The interactive page's content
+security policy permits one hashed inline script and WebAssembly compilation
+(`'wasm-unsafe-eval'`). Without JavaScript, Canvas2D or WebAssembly, the text
+remains readable.
+
+## Development
+
+```sh
+blood check
+blood test --engine native
 (cd navigation && blood test --engine native)
+```
+
+After building the ad-hoc signed macOS app, run `sh macos/verify.sh` in a
+graphical session to check WebKit without installing the app or changing
+file associations.
+
+### Rebuild the interactive asset
+
+Normal builds use the checked-in asset. After editing `navigation/`, use
+Blood 0.0.27, wasm32-capable Clang, `wasm-ld` and OpenSSL. The checked-in
+build uses Clang 23.1.8 and LLD 21.1.8 without LTO. Set `BLOOD_CC` and
+`BLOOD_WASM_LD` to the executable paths if they aren't on `PATH`.
+
+```sh
 sh navigation/generate.sh
 sh navigation/generate.sh --check
 ```
