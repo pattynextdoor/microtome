@@ -2,8 +2,13 @@
 
 `tome` turns UTF-8 Markdown into a standalone HTML document with embedded styles.
 It uses Blood's `md` renderer, escapes raw HTML and filters link and image schemes.
-The page uses system fonts and no scripts. Images are not bundled; only same-origin
-images are allowed, and relative paths resolve from the output file.
+The page uses no scripts. Images are not bundled; only same-origin images
+are allowed, and relative paths resolve from the output file.
+
+Newsreader headings and Source Sans 3 body text work offline. Each page
+includes the Latin webfonts and their SIL Open Font License (about 111 KiB
+total). Other scripts fall back to system fonts. Code and section numbers
+use the system monospace font.
 
 The screen layout numbers top-level `#` chapters and `##` sections in the
 margin. On narrow screens the numbers move above the headings. Printing

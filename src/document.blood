@@ -6,9 +6,12 @@ priv const HEAD: str = """
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Microtome</title>
 <style>
+"""
+
+priv const LAYOUT: str = """
 :root {
   color-scheme: dark;
   --paper: #101214;
@@ -29,7 +32,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--text);
-  font: 1.125rem/1.7 system-ui, sans-serif;
+  font: 1.125rem/1.65 "Source Sans 3", system-ui, sans-serif;
 }
 ::selection { background: var(--red); color: var(--paper); }
 main {
@@ -61,19 +64,22 @@ article > :last-child, blockquote > :last-child { margin-bottom: 0; }
 h1, h2, h3, h4, h5, h6 {
   margin: 1.8em 0 .65em;
   color: var(--ink);
+  font-family: "Newsreader", Georgia, serif;
+  font-weight: 700;
   line-height: 1.16;
-  letter-spacing: -.035em;
+  letter-spacing: -.022em;
   text-wrap: balance;
   scroll-margin-top: 1em;
 }
 h1 {
-  font: 800 clamp(2.5rem, 6vw, 4.75rem)/1.04 "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -.055em;
+  font-size: clamp(2.5rem, 6vw, 4.75rem);
+  line-height: 1.04;
+  letter-spacing: -.035em;
 }
 h2 { font-size: clamp(1.65rem, 3.5vw, 2.25rem); }
 h3 { font-size: 1.38rem; }
 h4 { font-size: 1.125rem; }
-h5, h6 { font: bold .95rem/1.4 var(--mono); letter-spacing: .02em; }
+h5, h6 { font-size: 1rem; letter-spacing: 0; }
 h6 { color: var(--steel); }
 article > h1, article > h2 {
   position: relative;
@@ -103,7 +109,7 @@ article > h1::before {
   content: counter(chapter, decimal-leading-zero);
   top: 50%;
   transform: translateY(-50%);
-  font-size: min(1em, 4rem);
+  font: 700 min(1em, 3.5rem)/1 var(--mono);
   letter-spacing: -.07em;
 }
 /* The registration stroke stays in the number rail, even on wrapped headings. */
@@ -164,7 +170,9 @@ blockquote {
   margin: 1.75em 0;
   padding: .3em 0 .3em 1.25em;
   color: var(--ink);
-  font: italic 1.12em/1.55 Georgia, serif;
+  font-style: italic;
+  font-size: 1.12em;
+  line-height: 1.55;
 }
 blockquote::before {
   content: "";
@@ -254,8 +262,11 @@ priv const TAIL: str = "</article>\n</main>\n</body>\n</html>\n"
 
 // Append directly to one buffer. finish_into resolves forward references and unterminated lines.
 priv fn render(source: str) -> Vec<u8> {
-    let page = Vec.with_capacity<u8>(HEAD.len() + BODY.len() + source.len() + TAIL.len() + 20)
+    let shell = HEAD.len() + FONT_CSS.len() + LAYOUT.len() + BODY.len() + TAIL.len()
+    let page = Vec.with_capacity<u8>(shell + source.len() + 20)
     page.push_bytes(HEAD)
+    page.push_bytes(FONT_CSS)
+    page.push_bytes(LAYOUT)
     page.push_u64(source.len())
     page.push_bytes(BODY)
     let renderer = md.Renderer.html(md.Options.plain())
