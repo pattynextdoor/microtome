@@ -36,7 +36,7 @@ to 16 MiB. This bounds input, not the size of expanded Markdown.
 and aliases of the input. Never redirect stdout onto your source: the shell
 truncates that file before `tome` starts.
 
-## Interactive chapters
+## Interactive reading
 
 `--interactive` turns the stacked sheets in the sticky header into a Chapters
 button for top-level `#` headings (or `##` if there are no chapters).
@@ -59,6 +59,19 @@ blocked or temporary, particularly on `file://`; navigation still works.
 The file works offline, including on `file://`. Its CSP permits one hashed
 inline script and WebAssembly compilation (`'wasm-unsafe-eval'`). If scripting,
 Canvas2D or WebAssembly is unavailable, the document remains readable.
+
+### Search
+
+Press `Cmd+K` or `Ctrl+K`, or use the search button in the header. Search
+matches literal text in headings, paragraphs, lists, tables and code, ignoring
+case. Matches can span inline formatting but not separate blocks. Queries stay
+in the open page and are not saved to browser storage.
+
+Up/Down selects a match, including across result pages. Press Enter or tap
+an excerpt to jump to the highlighted text. Escape or Cancel returns to the
+original reading position. Reopen search to continue with the same query.
+
+### Rebuilding the interactive asset
 
 The native build uses the checked-in asset. To rebuild it after changing
 `navigation/`, use Blood 0.0.27, wasm32-capable Clang, `wasm-ld` and OpenSSL.

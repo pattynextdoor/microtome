@@ -31,8 +31,12 @@
   const count = stops.length;
   const ptr = model.blood_alloc((count + headings.length + 1) * 8, 16) >>> 0;
   if (!ptr) return;
-  const tops = new Float64Array(model.memory.buffer, ptr, count);
-  const starts = new Float64Array(model.memory.buffer, ptr + count * 8, headings.length + 1);
+  let tops, starts;
+  function bindLayout() {
+    tops = new Float64Array(model.memory.buffer, ptr, count);
+    starts = new Float64Array(model.memory.buffer, ptr + count * 8, headings.length + 1);
+  }
+  bindLayout();
   for (let i = 0, j = 0; i < count; i++) {
     if (stops[i] === headings[j]) starts[j++] = i;
   }
@@ -129,7 +133,7 @@
       }
     }
     addEventListener('scroll', () => {
-      if (!enabled || dialog.open || printing.matches) return;
+      if (!enabled || dialog.open || finder.open || printing.matches) return;
       clearTimeout(timer);
       timer = setTimeout(save, 350);
     }, { passive: true });
@@ -339,6 +343,8 @@
     animate();
   };
   header.append(progress);
+  const finder = document.querySelector('dialog.finder');
+  if (finder.showModal) installSearch(finder, header, article, model, bindLayout);
   if (headings.length && ctx && dialog.showModal) {
     new ResizeObserver(resize).observe(canvas);
     header.querySelector('svg').replaceWith(launch);
@@ -348,7 +354,7 @@
   new ResizeObserver(measure).observe(article);
   addEventListener('resize', measure);
   addEventListener('scroll', () => {
-    if (!queued && !dialog.open) {
+    if (!queued && !dialog.open && !finder.open) {
       queued = true;
       requestAnimationFrame(update);
     }

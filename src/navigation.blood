@@ -2,7 +2,7 @@ namespace tome
 
 priv const NAV_STYLE: str = """
 @media screen {
-  html:has(.sheets[open]) { overflow: hidden; }
+  html:has(dialog[open]) { overflow: hidden; }
   html:has(header > progress) {
     --chapters-height: 4.25rem;
     scroll-padding-top: calc(var(--chapters-height) + 6px);
@@ -84,9 +84,51 @@ priv const NAV_STYLE: str = """
   .sheets .memory { grid-column: 1 / -1; border-top: 1px solid var(--rule); gap: 1rem; }
   .memory span { color: var(--steel); font-size: .95rem; line-height: 1.3; }
   .memory button { flex-shrink: 0; }
+  header:has(.find) { grid-template-columns: var(--rail) 1fr auto auto; }
+  .find, .finder button {
+    cursor: pointer; color: var(--steel); background: none; font: .8rem var(--mono);
+    border: none; padding: .75rem; min-width: 44px; min-height: 44px;
+  }
+  .find { display: flex; align-items: center; gap: .5rem; margin-right: 1rem; }
+  .find[hidden] { display: none; }
+  header .find svg { width: 1.15rem; color: inherit; }
+  .find:hover, .finder button:enabled:hover { color: var(--red); }
+  .finder {
+    width: min(42rem, 94vw); max-height: 84dvh; padding: 0; margin: 8dvh auto auto;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--rule);
+  }
+  .finder[open] { display: flex; flex-direction: column; }
+  .finder::backdrop { background: rgb(6 8 10 / 82%); }
+  .finder > div { display: flex; align-items: center; padding: .5rem 1rem; gap: .6rem; }
+  .finder > div:first-child { border-bottom: 1px solid var(--red); }
+  .finder input {
+    min-width: 0; flex: 1; padding: .6rem 0; border: none; color: var(--ink);
+    background: none; font: 1.25rem/1.3 "Source Sans 3", sans-serif;
+  }
+  .finder input:focus { outline: none; }
+  .finder > div:first-child:focus-within { box-shadow: inset 3px 0 var(--red); }
+  .finder ol { list-style: none; padding: 0; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .finder li {
+    margin: 0; border-bottom: 1px solid var(--rule); padding: .8rem 1.25rem;
+    cursor: pointer; font: 1rem/1.4 "Source Sans 3", sans-serif; overflow-wrap: anywhere;
+  }
+  .finder li[aria-selected=true] { box-shadow: inset 3px 0 var(--red); background: var(--panel); }
+  .finder li:hover { background: var(--grid); }
+  .finder small {
+    display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    margin-bottom: .35rem; color: var(--steel); font: .75rem/1.4 var(--mono);
+  }
+  .finder output { flex: 1; color: var(--steel); font: .75rem/1.5 var(--mono); }
+  .finder button:disabled { opacity: .5; cursor: default; }
+  .finder mark { background: var(--red); color: var(--paper); }
+  ::highlight(tome-match) { background-color: var(--red); color: var(--paper); }
 }
 @media screen and (max-width: 45rem) {
   html:has(header > progress) { --chapters-height: 3.75rem; }
+  header:has(.find) { grid-template-columns: auto 1fr auto auto; }
+  .find { font-size: 0; gap: 0; margin-right: .25rem; }
+  .finder > div { padding: .4rem .7rem; gap: .25rem; }
+  .finder button { padding: .5rem; }
   header .resume { margin-right: 0; }
   .chapters small { display: none; }
   .chapters { border: none; gap: .4rem; font-size: .72rem; }
@@ -103,11 +145,21 @@ priv const NAV_STYLE: str = """
   .chapters { font-size: 0; gap: 0; min-width: 2.75rem; }
 }
 @media print {
-  .chapters, header progress, header .resume, .sheets, .sheets::backdrop { display: none; }
+  .chapters, header progress, header .resume, .find, .finder, .finder::backdrop,
+  .sheets, .sheets::backdrop { display: none; }
 }
 """
 
 priv const NAV_VIEW: str = """
+<button class="find" hidden aria-haspopup="dialog" aria-label="Search" aria-keyshortcuts="Control+K Meta+K">
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+  <circle cx="10" cy="10" r="7"/><path d="M15 15 22 22"/>
+</svg>Search</button>
+<dialog class="finder" aria-label="Search document">
+<div><input type="search" aria-label="Search document" placeholder="Search this document" autofocus autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="tome:matches" aria-expanded="false"><button>Cancel</button></div>
+<ol id="tome:matches" role="listbox" aria-label="Matches"></ol>
+<div><output></output><button hidden>Previous</button><button hidden>Next</button></div>
+</dialog>
 <button class="chapters" hidden aria-label="Chapters" aria-haspopup="dialog">
 <svg aria-hidden="true" viewBox="0 0 48 42" fill="none" stroke="currentColor" stroke-width="2.5">
   <path d="M3 10 24 22 45 10 24 1Z"/>

@@ -2,5 +2,5 @@ Package {
     name: "sheets"
     toolchain: "0.0.27"
     src: "src"
-    ffi: Ffi { symbols: ["sheet_x", "sheet_y", "pick", "spring", "fraction", "locate"] }
+    ffi: Ffi { symbols: ["sheet_x", "sheet_y", "pick", "spring", "fraction", "locate", "fold", "search"] }
 }

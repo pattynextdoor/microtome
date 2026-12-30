@@ -1,0 +1,20 @@
+namespace sheets
+
+test "case folding preserves DOM offsets after accented and supplementary characters" {
+    let text = [0xc9u16, 0xd801, 0xdc00, 10, 0x3a3, 0x4e2d]
+    fold(mut text)
+    assert text[0] == 0xe9 && text[1] == 0xd801 && text[2] == 0xdc28
+    assert text[3] == 32 && text[4] == 0x3c3 && text[5] == 0x4e2d
+}
+
+test "literal punctuation and repeated prefixes survive page boundaries" {
+    let text = [97u16, 97, 97, 46, 42, 0, 97, 97, 46, 42]
+    let query = [97u16, 97, 46, 42]
+    let links = [0u32, 0, 0, 0]
+    let hits = [0u32]
+    assert search(text, query, 0, mut links, mut hits) == 1 && hits[0] == 1
+    assert search(text, query, 5, mut links, mut hits) == 1 && hits[0] == 6
+    assert search(text, query, 10, mut links, mut hits) == 0
+    assert search(text, [42, 97], 0, mut links, mut hits) == 0
+    assert search(text, [], 0, mut links, mut hits) == 0
+}

@@ -1,0 +1,57 @@
+namespace sheets
+
+// Keep one UTF-16 code unit per DOM offset, including both halves of a surrogate pair.
+@export("fold")
+pub fn fold(mut text: [u16]) {
+    let i: u64 = 0
+    while i < text.len() {
+        let c = text[i].to_u32()
+        if c >= 0xd800 && c <= 0xdbff && i + 1 < text.len() {
+            let low = text[i + 1].to_u32()
+            if low >= 0xdc00 && low <= 0xdfff {
+                c = 0x10000 + (c - 0xd800) * 1024 + (low - 0xdc00)
+            }
+        }
+        if c >= 65 && c <= 90 {
+            text[i] = (c + 32).to_u16()
+        } else if c == 10 || c == 13 || c == 9 {
+            text[i] = 32
+        } else if c >= 128 && std.text.Char.check(c) is .Some(scalar) {
+            let folded = std.text.fold_char(scalar)
+            if folded < 0x10000 {
+                text[i] = folded.to_u16()
+            } else {
+                text[i] = (0xd800 + (folded - 0x10000) / 1024).to_u16()
+                i += 1
+                text[i] = (0xdc00 + (folded - 0x10000) % 1024).to_u16()
+            }
+        }
+        i += 1
+    }
+}
+
+// KMP prefix links bound the cost of a long near-match in repetitive prose.
+@export("search")
+pub fn search(text: [u16], query: [u16], from: u32, mut links: [u32], mut hits: [u32]) -> u32 {
+    if query.len() == 0 || links.len() < query.len() || hits.len() == 0 { return 0 }
+    links[0] = 0
+    let j: u64 = 0
+    for i in 1..query.len() {
+        while j > 0 && query[j] != query[i] { j = links[j - 1].to_u64() }
+        if query[j] == query[i] { j += 1 }
+        links[i] = j.to_u32()
+    }
+    j = 0
+    let found: u64 = 0
+    for i in from.to_u64()..text.len() {
+        while j > 0 && query[j] != text[i] { j = links[j - 1].to_u64() }
+        if query[j] == text[i] { j += 1 }
+        if j == query.len() {
+            hits[found] = (i + 1 - j).to_u32()
+            found += 1
+            if found == hits.len() { break }
+            j = 0
+        }
+    }
+    found.to_u32()
+}
