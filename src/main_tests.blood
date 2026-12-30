@@ -27,8 +27,25 @@ test "file to -o escapes raw markup, strips unsafe URLs and preserves UTF-8" {
         assert html.contains("&lt;script&gt;alert(1)&lt;/script&gt;")
         assert html.contains("<p>café</p>")
         assert !html.contains("javascript:")
-        assert !html.contains("<script>")
+        assert !html.contains("<script")
+        assert !html.contains("script-src")
         assert std.sys.Stdio.Capture.stdout_text()?.is_empty()
+    }
+}
+
+test "interactive export keeps heading text inert and resolves references at EOF" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        std.sys.Stdio.Capture.feed_text("# </script><script>bad()</script>\n\n[x](javascript:bad)\n\n[guide]\n\n[guide]: /start")
+        assert invoke(["--interactive", "-o", "/book.html"]) == 0
+        let html = std.sys.Fs.read_text("/book.html")?
+        assert html.contains("&lt;/script&gt;&lt;script&gt;bad()&lt;/script&gt;")
+        assert !html.contains("<script>bad()")
+        assert !html.contains("javascript:")
+        assert html.contains("<a href=\"/start\">guide</a>")
+        assert html.contains("script-src 'sha256-")
+        assert html.contains("'wasm-unsafe-eval'")
+        assert !html.contains("'unsafe-eval'")
+        assert html.contains("<script data-wasm=\"AGFzbQ")
     }
 }
 

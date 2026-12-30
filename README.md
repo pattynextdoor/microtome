@@ -2,7 +2,7 @@
 
 `tome` turns UTF-8 Markdown into a standalone HTML document with embedded styles.
 It uses Blood's `md` renderer, escapes raw HTML and filters link and image schemes.
-The page uses no scripts. Images are not bundled; only same-origin images
+The default page uses no scripts. Images are not bundled; only same-origin images
 are allowed, and relative paths resolve from the output file.
 
 Newsreader headings and Source Sans 3 body text work offline. Each page
@@ -24,6 +24,7 @@ blood build tome.main -o ./tome
 
 ./tome notes.md > notes.html
 ./tome notes.md -o notes.html
+./tome --interactive notes.md -o chapters.html
 printf '# Notes\n' | ./tome -o notes.html
 ```
 
@@ -34,3 +35,26 @@ to 16 MiB. This bounds input, not the size of expanded Markdown.
 `-o` replaces a regular file atomically after rendering. It refuses symlinks
 and aliases of the input. Never redirect stdout onto your source: the shell
 truncates that file before `tome` starts.
+
+## Interactive chapters
+
+`--interactive` adds a Chapters button for top-level `#` headings (or `##`
+if there are no chapters). Select a sheet or title to jump. Use Up/Down for
+chapters, Left/Right for groups, Home/End for the first/last chapter, and
+Enter to jump. Escape or Cancel restores your reading position. The overview
+respects reduced motion and stays out of print.
+
+The file works offline, including on `file://`. Its CSP permits one hashed
+inline script and WebAssembly compilation (`'wasm-unsafe-eval'`). If scripting,
+Canvas2D or WebAssembly is unavailable, the document remains readable.
+
+The native build uses the checked-in asset. To rebuild it after changing
+`navigation/`, use Blood 0.0.27, wasm32-capable Clang, `wasm-ld` and OpenSSL.
+The checked-in build uses Clang 23.1.8 and LLD 21.1.8 without LTO. Set
+`BLOOD_CC` and `BLOOD_WASM_LD` to their executable paths if not on `PATH`.
+
+```sh
+(cd navigation && blood test --engine native)
+sh navigation/generate.sh
+sh navigation/generate.sh --check
+```

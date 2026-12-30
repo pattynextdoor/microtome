@@ -6,7 +6,11 @@ priv const HEAD: str = """
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src 'self'; base-uri 'none'; form-action 'none'
+"""
+
+priv const TITLE: str = """
+">
 <title>Microtome</title>
 <style>
 """
@@ -258,20 +262,30 @@ th:not([align]) { text-align: start; }
 
 priv const BODY: str = " B</span>\n</header>\n<article>\n"
 
-priv const TAIL: str = "</article>\n</main>\n</body>\n</html>\n"
+priv const END_MAIN: str = "</article>\n</main>\n"
+priv const TAIL: str = "</body>\n</html>\n"
 
 // Append directly to one buffer. finish_into resolves forward references and unterminated lines.
-priv fn render(source: str) -> Vec<u8> {
-    let shell = HEAD.len() + FONT_CSS.len() + LAYOUT.len() + BODY.len() + TAIL.len()
-    let page = Vec.with_capacity<u8>(shell + source.len() + 20)
+priv fn render(source: str, interactive: bool) -> Vec<u8> {
+    let shell = HEAD.len() + TITLE.len() + FONT_CSS.len() + LAYOUT.len() + BODY.len() + END_MAIN.len() + TAIL.len()
+    let extra = if interactive { NAV_POLICY.len() + NAV_STYLE.len() + NAV_VIEW.len() + NAV_SCRIPT.len() } else { 0 }
+    let page = Vec.with_capacity<u8>(shell + extra + source.len() + 20)
     page.push_bytes(HEAD)
+    if interactive { page.push_bytes(NAV_POLICY) }
+    page.push_bytes(TITLE)
     page.push_bytes(FONT_CSS)
+    if interactive { page.push_bytes(NAV_STYLE) }
     page.push_bytes(LAYOUT)
     page.push_u64(source.len())
     page.push_bytes(BODY)
     let renderer = md.Renderer.html(md.Options.plain())
     renderer.feed(source, mut page)
     renderer.finish_into(mut page)
+    page.push_bytes(END_MAIN)
+    if interactive {
+        page.push_bytes(NAV_VIEW)
+        page.push_bytes(NAV_SCRIPT)
+    }
     page.push_bytes(TAIL)
     page
 }

@@ -1,0 +1,19 @@
+namespace sheets
+
+test "pick resolves occlusion in paint order and misses outside sheets" {
+    assert pick(0.0, 0.18, 3, 1.0) == 0
+    assert pick(0.0, 0.32, 3, 1.0) == 1
+    assert pick(0.0, 0.51, 3, 1.0) == 2
+    assert pick(0.41, 0.31, 3, 1.0) == -1
+    assert pick(0.0, 0.0, 0, 1.0) == -1
+}
+
+test "an exposed edge tracks its sheet through expansion" {
+    for t in [0.0f64, 0.05, 0.1, 0.2, 0.5] {
+        let spread = spring(t)
+        assert pick(sheet_x(0.99, 0.99), sheet_y(0.99, 0.99, 3, spread), 6, spread) == 3
+    }
+    assert spring(0.0) == 0.0
+    assert spring(0.1) > 0.5 && spring(0.1) < 0.7
+    assert spring(0.5) == 1.0
+}

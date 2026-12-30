@@ -9,6 +9,8 @@ priv struct Args {
     priv file: Option<cli.RawOperand>
     @cli.Command(short: "o", value_name: "PATH", complete: "files", help: "Write atomically to PATH instead of stdout")
     priv output: Option<std.path.OsPath>
+    @cli.Command(help: "Embed an offline, interactive chapter overview")
+    priv interactive: bool
 }
 
 // Inspect the directory entry, not its target: an atomic rename would replace a symlink.
@@ -72,7 +74,7 @@ priv fn convert(args: Args) needs { std.sys.Fs, std.sys.Stdio }
     let target: Option<std.sys.FileId> = if args.output is .Some(path) { destination(path)? } else { .None }
     let bytes = read_input(args, target)?
     let source = std.bytes.Bytes.into_str(move bytes)?
-    let page = render(source)
+    let page = render(source, args.interactive)
     if args.output is .Some(path) {
         std.sys.Fs.write_atomic_os(path, page.view_of())?
     } else {

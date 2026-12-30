@@ -1,0 +1,34 @@
+namespace sheets
+
+// One sheet spans a unit horizontally. Layer zero is drawn last.
+@export("sheet_x")
+pub fn sheet_x(u: f64, v: f64) -> f64 {
+    (u - v) * 0.5
+}
+
+priv fn center(layer: i32, spread: f64) -> f64 {
+    layer.to_f64() * (0.015 + 0.175 * spread)
+}
+
+@export("sheet_y")
+pub fn sheet_y(u: f64, v: f64, layer: i32, spread: f64) -> f64 {
+    center(layer, spread) + (u + v - 1.0) * 0.25
+}
+
+@export("pick")
+pub fn pick(x: f64, y: f64, count: i32, spread: f64) -> i32 {
+    let i: i32 = 0
+    while i < count {
+        if x.abs() + 2.0 * (y - center(i, spread)).abs() <= 0.5 { return i }
+        i += 1
+    }
+    -1
+}
+
+// Critically damped step response, evaluated from elapsed time, not frame count.
+@export("spring")
+pub fn spring(seconds: f64) -> f64 {
+    if seconds >= 0.5 { return 1.0 }
+    let t = seconds * 20.0
+    1.0 - (1.0 + t) * std.f64.exp(-t)
+}

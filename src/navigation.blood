@@ -1,0 +1,63 @@
+namespace tome
+
+priv const NAV_STYLE: str = """
+@media screen {
+  html:has(.sheets[open]) { overflow: hidden; }
+  .sheets, .chapters { background: var(--paper); color: var(--ink); border: 1px solid var(--rule); }
+  .sheets button, .chapters {
+    color: var(--ink); background: var(--panel); font: .8rem/1.4 var(--mono);
+    padding: .8rem 1rem; cursor: pointer; border: 1px solid var(--rule);
+  }
+  .chapters {
+    position: fixed; bottom: 1rem; right: 1rem; display: flex; gap: .7rem; align-items: center;
+  }
+  .chapters[hidden] { display: none; }
+  .chapters svg { width: 1.4rem; color: var(--red); }
+  .sheets button:hover, .chapters:hover { border-color: var(--red); }
+  .sheets button:disabled { color: var(--steel); opacity: .5; cursor: default; }
+  .sheets::backdrop { background: rgb(6 8 10 / 88%); }
+  .sheets { width: min(68rem, 94vw); max-height: 94dvh; padding: 0; overscroll-behavior: contain; }
+  .sheets[open] { display: grid; grid-template-columns: 1fr 1fr; }
+  .sheets > div { display: flex; align-items: center; justify-content: space-between; padding: 1rem; }
+  .sheets > div:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--rule); }
+  .sheets strong, .sheets output { font: .8rem var(--mono); letter-spacing: .12em; }
+  .sheets canvas {
+    width: 100%; height: clamp(20rem, 64vh, 38rem); grid-row: 2 / 4; align-self: center;
+    background-image: radial-gradient(var(--rule) .8px, transparent 1px); background-size: 24px 24px;
+  }
+  .sheets nav { align-self: center; min-width: 0; padding: 1rem; }
+  .sheets nav button {
+    width: 100%; display: flex; text-align: left; gap: 1rem; align-items: baseline;
+    font: bold 1.4rem/1.2 "Newsreader", Georgia, serif; padding: .95rem .6rem;
+    background: none; border: 0; border-top: 1px solid var(--rule); overflow-wrap: anywhere;
+  }
+  .sheets nav span { color: var(--steel); font: .8rem var(--mono); }
+  .sheets nav button[aria-current] { background: var(--panel); border-color: var(--red); }
+  .sheets nav button[aria-current] span { color: var(--red); }
+  .sheets > div:last-child { align-self: end; gap: .5rem; color: var(--steel); }
+}
+@media screen and (max-width: 45rem) {
+  .sheets[open] { grid-template-columns: 100%; }
+  .sheets canvas { height: 30dvh; grid-row: auto; }
+  .sheets nav { padding-block: .5rem; }
+  .sheets nav button { font-size: 1.1rem; padding-block: .7rem; }
+  .sheets > div { padding-block: .5rem; }
+  .sheets button { padding-inline: .7rem; }
+}
+@media print {
+  .chapters, .sheets, .sheets::backdrop { display: none; }
+}
+"""
+
+priv const NAV_VIEW: str = """
+<button class="chapters" hidden aria-haspopup="dialog">
+<svg aria-hidden="true" viewBox="0 0 48 42" fill="none" stroke="currentColor" stroke-width="3">
+  <path d="M3 24 24 36 45 24M3 17 24 29 45 17M3 10 24 22 45 10 24 1Z"/>
+</svg>Chapters</button>
+<dialog class="sheets" aria-label="Chapter overview">
+<div><strong>EXPLODED VIEW</strong><button>Cancel</button></div>
+<canvas aria-hidden="true"></canvas>
+<nav aria-label="Chapters"></nav>
+<div><button>Previous</button><output></output><button>Next</button></div>
+</dialog>
+"""
