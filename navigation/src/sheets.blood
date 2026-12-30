@@ -1,5 +1,24 @@
 namespace sheets
 
+// A document that fits entirely in the viewport is already fully visible.
+@export("fraction")
+pub fn fraction(position: f64, start: f64, end: f64) -> f64 {
+    if end <= start { return 1.0 }
+    std.f64.clamp((position - start) / (end - start), 0.0, 1.0)
+}
+
+// Last boundary at or above the reading line. -1 denotes introductory text.
+@export("locate")
+pub fn locate(boundaries: [f64], line: f64) -> i32 {
+    let low: u64 = 0
+    let high = boundaries.len()
+    while low < high {
+        let mid = low + (high - low) / 2
+        if boundaries[mid] <= line { low = mid + 1 } else { high = mid }
+    }
+    low.to_i32() - 1
+}
+
 // One sheet spans a unit horizontally. Layer zero is drawn last.
 @export("sheet_x")
 pub fn sheet_x(u: f64, v: f64) -> f64 {

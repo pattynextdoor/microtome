@@ -40,10 +40,21 @@ truncates that file before `tome` starts.
 
 `--interactive` turns the stacked sheets in the sticky header into a Chapters
 button for top-level `#` headings (or `##` if there are no chapters).
-Select a sheet or title to jump. Use Up/Down for
-chapters, Left/Right for groups, Home/End for the first/last chapter, and
-Enter to jump. Escape or Cancel restores your reading position. The overview
-respects reduced motion and stays out of print.
+The crimson line tracks progress. On wider screens the header also shows
+the percentage and current chapter.
+
+Select a sheet or title to jump. Use the section count beside a chapter to
+expand its `##` headings. The current section opens highlighted. Tab to the
+section count and press Enter to toggle it. Up/Down moves through chapters
+and expanded sections, Left/Right switches groups, Home/End selects the
+first/last chapter, and Enter jumps. Escape or Cancel restores your reading
+position. The overview respects reduced motion and stays out of print.
+
+Choose **Remember my place** in Chapters to save the heading and relative
+offset locally for this file. On reopening, **Resume reading** in the header
+returns there without an automatic jump. **Forget position** in Chapters
+removes the saved position and turns saving off. Browser storage may be
+blocked or temporary, particularly on `file://`; navigation still works.
 
 The file works offline, including on `file://`. Its CSP permits one hashed
 inline script and WebAssembly compilation (`'wasm-unsafe-eval'`). If scripting,

@@ -4,21 +4,144 @@
   const launch = dialog.previousElementSibling;
   const canvas = dialog.querySelector('canvas');
   const ctx = canvas.getContext('2d');
-  let headings = document.querySelectorAll('article > h1');
-  if (!headings.length) headings = document.querySelectorAll('article > h2');
-  if (!headings.length || !ctx || !dialog.showModal || !window.WebAssembly) return;
+  const header = document.querySelector('main > header');
+  const article = document.querySelector('main > article');
+  const stops = article.querySelectorAll(':scope > h1, :scope > h2');
+  const chapters = article.querySelectorAll(':scope > h1');
+  const headings = chapters.length ? chapters : stops;
+  if (!window.WebAssembly) return;
 
   const bytes = Uint8Array.from(atob(script.dataset.wasm), c => c.charCodeAt(0));
   const { instance } = await WebAssembly.instantiate(bytes);
   const model = instance.exports;
   model.__wasm_call_ctors?.();
-  const [cancel, previous, next] = dialog.querySelectorAll('button');
+  const progress = document.createElement('progress');
+  progress.setAttribute('aria-label', 'Reading progress');
+  const readout = launch.querySelector('small');
+  const [cancel, previous, next, memory] = dialog.querySelectorAll('button');
   const nav = dialog.querySelector('nav');
   const counter = dialog.querySelector('output');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const printing = matchMedia('print');
   const size = 6;
   const number = i => String(i + 1).padStart(2, '0');
   let first, active, savedX, savedY, start, frame, spread, scale, cx, cy;
+
+  // Measure once per layout change. Both binary searches operate on cached WASM views.
+  const count = stops.length;
+  const ptr = model.blood_alloc((count + headings.length + 1) * 8, 16) >>> 0;
+  if (!ptr) return;
+  const tops = new Float64Array(model.memory.buffer, ptr, count);
+  const starts = new Float64Array(model.memory.buffer, ptr + count * 8, headings.length + 1);
+  for (let i = 0, j = 0; i < count; i++) {
+    if (stops[i] === headings[j]) starts[j++] = i;
+  }
+  starts[headings.length] = count;
+  let current, chapter, limit, queued, lastPercent, lastChapter;
+  function update() {
+    queued = false;
+    const y = scrollY;
+    // Scroll extents are integral CSS pixels, but scrollY can be fractional.
+    const bottom = limit > 0 && y >= limit - .5;
+    const value = model.fraction(bottom ? limit : y, 0, limit);
+    const percent = Math.floor(value * 100);
+    current = bottom ? count - 1 : model.locate(ptr, count, y + .5);
+    chapter = model.locate(starts.byteOffset, headings.length, current);
+    progress.value = value;
+    if (percent !== lastPercent || chapter !== lastChapter) {
+      lastPercent = percent;
+      lastChapter = chapter;
+      const location = chapter < 0 ? 'Intro' : `${number(chapter)}/${number(headings.length - 1)}`;
+      if (headings.length) readout.textContent = `${percent}% · ${location}`;
+      progress.setAttribute('aria-valuetext', chapter < 0 ? `${percent}%` :
+        `${percent}%, chapter ${chapter + 1} of ${headings.length}`);
+    }
+  }
+  function measure() {
+    if (printing.matches) return;
+    const offset = scrollY - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    for (let i = 0; i < count; i++) tops[i] = stops[i].getBoundingClientRect().top + offset;
+    limit = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+    update();
+  }
+
+  function readingMemory() {
+    const key = `microtome:v1:${location.pathname}`;
+    const status = dialog.querySelector('.memory span');
+    const resume = document.createElement('button');
+    resume.className = 'resume';
+    resume.textContent = 'Resume reading';
+    resume.hidden = true;
+    header.insertBefore(resume, header.querySelector('span'));
+    let enabled = false, timer;
+    function unavailable() {
+      enabled = false;
+      resume.hidden = memory.hidden = true;
+      status.textContent = 'Reading memory unavailable in this browser';
+    }
+    function toggle(on) {
+      enabled = on;
+      status.textContent = on ? 'Remembering your place in this browser' : 'Save progress in this browser';
+      memory.textContent = on ? 'Forget position' : 'Remember my place';
+    }
+    const startOf = i => i < 0 ? 0 : Math.max(0, tops[i]);
+    const endOf = i => i + 1 < count ? tops[i + 1] : limit;
+    function save() {
+      clearTimeout(timer);
+      timer = 0;
+      if (!enabled) return;
+      if (queued) update();
+      const i = current;
+      const offset = model.fraction(scrollY, startOf(i), endOf(i));
+      try {
+        localStorage.setItem(key, JSON.stringify({ i, id: stops[i]?.id, offset }));
+        resume.hidden = true;
+      } catch { unavailable(); }
+    }
+    memory.onclick = () => {
+      if (!enabled) {
+        toggle(true);
+        save();
+      } else {
+        try { localStorage.removeItem(key); } catch { unavailable(); return; }
+        toggle(false);
+        resume.hidden = true;
+        clearTimeout(timer);
+      }
+    };
+    let raw;
+    try { raw = localStorage.getItem(key); } catch { unavailable(); return; }
+    if (raw) {
+      let mark;
+      try { mark = JSON.parse(raw); } catch { mark = null; }
+      if (mark && Number.isInteger(mark.i) && mark.i >= -1 && mark.i < count &&
+          stops[mark.i]?.id === mark.id && Number.isFinite(mark.offset) && mark.offset >= 0 && mark.offset <= 1) {
+        toggle(true);
+        resume.hidden = false;
+        resume.onclick = () => {
+          const { i, offset } = mark;
+          const target = stops[i] || article;
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+          scrollTo(0, startOf(i) + offset * (endOf(i) - startOf(i)));
+          resume.hidden = true;
+        };
+      }
+    }
+    addEventListener('scroll', () => {
+      if (!enabled || dialog.open || printing.matches) return;
+      clearTimeout(timer);
+      timer = setTimeout(save, 350);
+    }, { passive: true });
+    addEventListener('pagehide', () => { if (timer) save(); });
+    addEventListener('storage', event => {
+      if ((event.key === key || event.key === null) && event.newValue === null) {
+        clearTimeout(timer);
+        toggle(false);
+        resume.hidden = true;
+      }
+    });
+  }
 
   function draw() {
     const count = nav.childElementCount;
@@ -108,10 +231,45 @@
   }
   function highlight(i) {
     if (active === i) return;
-    nav.querySelector('[aria-current]')?.removeAttribute('aria-current');
+    nav.querySelector('.selected')?.classList.remove('selected');
     active = i;
-    nav.children[i - first].setAttribute('aria-current', 'true');
+    nav.children[i - first].classList.add('selected');
     draw();
+  }
+  function entry(i, index, prefix) {
+    const button = document.createElement('button');
+    const label = document.createElement('span');
+    label.textContent = prefix;
+    button.append(label, stops[index].textContent.trim() || `Heading ${prefix}`);
+    if (index === current) button.setAttribute('aria-current', 'location');
+    button.onclick = () => finish(stops[index]);
+    button.onfocus = () => highlight(i);
+    button.onpointermove = () => button.focus({ preventScroll: true });
+    return button;
+  }
+  function chapterRow(i) {
+    const row = document.createElement('div');
+    const from = starts[i], end = starts[i + 1];
+    row.append(entry(i, from, number(i)));
+    if (end === from + 1) return row;
+    const fold = document.createElement('button');
+    fold.className = 'fold';
+    fold.setAttribute('aria-label', `Sections in chapter ${i + 1}`);
+    fold.onfocus = () => highlight(i);
+    const list = document.createElement('div');
+    list.className = 'sections';
+    function expand(open) {
+      fold.setAttribute('aria-expanded', String(open));
+      fold.textContent = `${end - from - 1} ${open ? '−' : '+'}`;
+      list.hidden = !open;
+      if (open && !list.childElementCount) {
+        for (let k = from + 1; k < end; k++) list.append(entry(i, k, `${number(i)}.${k - from}`));
+      }
+    }
+    fold.onclick = () => expand(list.hidden);
+    expand(current > from && current < end);
+    row.append(fold, list);
+    return row;
   }
   function select(i) {
     if (i < 0 || i >= headings.length) return;
@@ -123,19 +281,10 @@
       next.disabled = end === headings.length;
       counter.value = `${first + 1}–${end} / ${headings.length}`;
       nav.replaceChildren();
-      for (let j = first; j < end; j++) {
-        const button = document.createElement('button');
-        const label = document.createElement('span');
-        label.textContent = number(j);
-        button.append(label, headings[j].textContent.trim() || `Chapter ${j + 1}`);
-        button.onclick = () => finish(headings[j]);
-        button.onfocus = () => highlight(j);
-        button.onpointermove = () => button.focus({ preventScroll: true });
-        nav.append(button);
-      }
+      for (let j = first; j < end; j++) nav.append(chapterRow(j));
       active = -1;
     }
-    nav.children[i - first].focus();
+    nav.children[i - first].firstElementChild.focus();
   }
   function pick(event) {
     return model.pick((event.offsetX - cx) / scale, (event.offsetY - cy) / scale,
@@ -144,7 +293,7 @@
   canvas.onpointermove = event => {
     const i = pick(event);
     canvas.style.cursor = i < 0 ? 'default' : 'pointer';
-    if (i >= 0) nav.children[i].focus({ preventScroll: true });
+    if (i >= 0) nav.children[i].firstElementChild.focus({ preventScroll: true });
   };
   canvas.onclick = event => {
     const i = pick(event);
@@ -156,8 +305,21 @@
   next.onclick = () => select(first + size);
   dialog.onkeydown = event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const target = { ArrowUp: active - 1, ArrowDown: active + 1,
-      ArrowLeft: first - size, ArrowRight: first + size, Home: 0, End: headings.length - 1 };
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      const down = event.key === 'ArrowDown';
+      const list = nav.children[active - first].querySelector('.sections:not([hidden])');
+      if (list?.contains(event.target)) {
+        const sibling = down ? event.target.nextElementSibling : event.target.previousElementSibling;
+        if (sibling) return sibling.focus();
+        if (!down) return select(active);
+      } else if (list && down) return list.firstElementChild.focus();
+      if (!down && active === 0) return;
+      select(active + (down ? 1 : -1));
+      if (!down) nav.children[active - first].querySelector('.sections:not([hidden])')?.lastElementChild.focus();
+      return;
+    }
+    const target = { ArrowLeft: first - size, ArrowRight: first + size, Home: 0, End: headings.length - 1 };
     if (Object.hasOwn(target, event.key)) {
       event.preventDefault();
       select(target[event.key]);
@@ -166,21 +328,30 @@
   launch.onclick = () => {
     savedX = scrollX;
     savedY = scrollY;
-    let i = 0, end = headings.length;
-    while (i + 1 < end) {
-      const mid = Math.floor((i + end) / 2);
-      if (headings[mid].getBoundingClientRect().top <= innerHeight / 3) i = mid;
-      else end = mid;
-    }
+    update();
     first = -1;
     spread = reduced.matches ? 1 : 0;
     dialog.showModal();
-    select(i);
+    select(Math.max(0, chapter));
+    nav.querySelector('[aria-current]')?.focus();
     resize();
     start = performance.now();
     animate();
   };
-  new ResizeObserver(resize).observe(canvas);
-  document.querySelector('main > header > svg').replaceWith(launch);
-  launch.hidden = false;
+  header.append(progress);
+  if (headings.length && ctx && dialog.showModal) {
+    new ResizeObserver(resize).observe(canvas);
+    header.querySelector('svg').replaceWith(launch);
+    launch.hidden = false;
+    readingMemory();
+  }
+  new ResizeObserver(measure).observe(article);
+  addEventListener('resize', measure);
+  addEventListener('scroll', () => {
+    if (!queued && !dialog.open) {
+      queued = true;
+      requestAnimationFrame(update);
+    }
+  }, { passive: true });
+  measure();
 })().catch(error => console.warn('Chapter overview unavailable', error));
